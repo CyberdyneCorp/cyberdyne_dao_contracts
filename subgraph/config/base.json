@@ -1,0 +1,7 @@
+{
+  "_comment": "startBlock = DAO install block on Base. Addresses auto-merge from deployments/8453-*.json.",
+  "network": "base",
+  "chainId": 8453,
+  "startBlock": 25350988,
+  "plugins": {}
+}

@@ -1,6 +1,6 @@
 # Cyberdyne DAO subgraph
 
-Graph Protocol subgraph indexing the three Cyberdyne plugins. One subgraph per deployed DAO; the manifest at `subgraph.yaml` is a template with `{{...}}` placeholders that operators fill in at deploy time.
+Graph Protocol subgraph indexing the Cyberdyne plugins. One subgraph per deployed DAO. The committed manifest is `subgraph.template.yaml`; the build-ready `subgraph.yaml` is **generated** per network by `npm run prepare:manifest -- <network>` (see Deploy below). See also the data-architecture decision in [`../docs/DATA_ARCHITECTURE.md`](../docs/DATA_ARCHITECTURE.md).
 
 ## What it indexes
 
@@ -21,44 +21,41 @@ cd subgraph/
 npm install
 ```
 
-### 1. Fill in the manifest
+### 1. Render the manifest for a network
 
-After running `just deploy-cyberdyne-dao --broadcast`, you'll have a `deployments/<chain>-<timestamp>.json` manifest in the repo root. Use those addresses + the deploy tx's block number to substitute the placeholders in `subgraph.yaml`:
+`subgraph.yaml` is **generated** (gitignored) from `subgraph.template.yaml` +
+`config/<network>.json`. One config per chain:
 
-| Placeholder | Source |
-|---|---|
-| `{{NETWORK}}` | One of `mainnet`, `base`, `sepolia`, `base-sepolia`, etc. (Graph network name — not `mainnetFork`) |
-| `{{PAYROLL_ADDRESS}}` | `installedPlugins[N].plugin` from the DAOFactory `Executed` log, or read from the deployment manifest's `dao` after `IDAO`-style lookups |
-| `{{PAYROLL_START_BLOCK}}` | The block number of the install tx (deploy tx for the DAO) |
-| `{{UNISWAP_ADDRESS}}` / `{{UNISWAP_START_BLOCK}}` | Same — Uniswap V4 plugin entry from the install |
-| `{{UNISWAP_V3_ADDRESS}}` / `{{UNISWAP_V3_START_BLOCK}}` | Same — Uniswap V3 plugin entry |
-| `{{AAVE_ADDRESS}}` / `{{AAVE_START_BLOCK}}` | Same — AAVE plugin entry |
-| `{{COST_REGISTRY_ADDRESS}}` / `{{COST_REGISTRY_START_BLOCK}}` | Same — CostRegistry plugin entry |
+| Config | Graph network | chainId |
+|---|---|---|
+| `config/mainnet.json` | `mainnet` | 1 |
+| `config/base.json` | `base` | 8453 |
+| `config/arbitrum.json` | `arbitrum-one` | 42161 |
+| `config/sepolia.json` | `sepolia` | 11155111 |
+| `config/base-sepolia.json` | `base-sepolia` | 84532 |
 
-For a one-line `sed`:
+After `just deploy-cyberdyne-dao --broadcast` writes `deployments/<chainId>-<ts>.json`,
+just render — plugin addresses are **auto-merged from the latest manifest** for
+that chain:
 
 ```bash
-sed -i.bak \
-    -e 's/{{NETWORK}}/mainnet/g' \
-    -e 's/{{PAYROLL_ADDRESS}}/0x.../g' \
-    -e 's/{{PAYROLL_START_BLOCK}}/21500000/g' \
-    -e 's/{{UNISWAP_ADDRESS}}/0x.../g' \
-    -e 's/{{UNISWAP_START_BLOCK}}/21500000/g' \
-    -e 's/{{UNISWAP_V3_ADDRESS}}/0x.../g' \
-    -e 's/{{UNISWAP_V3_START_BLOCK}}/21500000/g' \
-    -e 's/{{AAVE_ADDRESS}}/0x.../g' \
-    -e 's/{{AAVE_START_BLOCK}}/21500000/g' \
-    -e 's/{{COST_REGISTRY_ADDRESS}}/0x.../g' \
-    -e 's/{{COST_REGISTRY_START_BLOCK}}/21500000/g' \
-    subgraph.yaml
+npm run prepare:manifest -- base        # → subgraph.yaml for Base (auto-fills addresses)
+npm run prepare:manifest -- arbitrum    # arbitrum-one
+npm run prepare:manifest -- mainnet
 ```
+
+Set `startBlock` in `config/<network>.json` to the DAO **install block** (the
+deploy tx). If no deployment manifest exists yet you can hardcode addresses
+under `"plugins"` in the config; otherwise `prepare` fails loudly rather than
+shipping a half-filled manifest. (This replaces the old hand-`sed` recipe.)
 
 ### 2. Build
 
 ```bash
 npm run prepare:abis     # copies ABIs from ../frontend-abi/ into ./abis/
+npm run prepare:manifest -- base  # render subgraph.yaml for the target network
 npm run codegen          # generates types for AssemblyScript handlers
-npm run build            # produces ./build/
+npm run build            # runs prepare:abis + codegen + graph build → ./build/
 ```
 
 ### 3. Deploy

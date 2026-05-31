@@ -1,0 +1,7 @@
+{
+  "_comment": "Fill startBlock with the DAO install block. Plugin addresses auto-merge from the latest deployments/1-*.json; or set them here.",
+  "network": "mainnet",
+  "chainId": 1,
+  "startBlock": 21688329,
+  "plugins": {}
+}

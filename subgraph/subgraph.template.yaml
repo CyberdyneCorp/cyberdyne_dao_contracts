@@ -1,13 +1,13 @@
-# Cyberdyne DAO subgraph manifest — one subgraph per deployed DAO.
+# Cyberdyne DAO subgraph manifest TEMPLATE — one subgraph per deployed DAO.
 #
-# Operators MUST replace the {{...}} placeholders below with values from the
-# deployments/<chain>-<timestamp>.json manifest produced by
-# `just deploy-cyberdyne-dao`. See subgraph/README.md for the exact recipe.
+# Do NOT edit subgraph.yaml directly: it is GENERATED from this template by
+#   npm run prepare -- <network>            # e.g. base, arbitrum, mainnet
+# which fills the placeholders from subgraph/config/<network>.json (plugin
+# addresses are auto-merged from the latest deployments/<chainId>-*.json when
+# present). See subgraph/README.md.
 #
-# `network` follows The Graph's naming (mainnet | base | sepolia | ...). The
-# Graph CLI's mustache template substitution lets this file double as a
-# template — operators run `graph build --network <name>` after dropping in
-# a config JSON, or `sed` the placeholders directly.
+# `network` follows The Graph's naming: mainnet | base | arbitrum-one |
+# sepolia | base-sepolia (NOT the local fork name).
 
 specVersion: 1.0.0
 description: Cyberdyne DAO — Payroll + Uniswap V4 (swaps + LP) + Uniswap V3 LP + AAVE lending + CostRegistry

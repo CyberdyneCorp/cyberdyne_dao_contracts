@@ -5,7 +5,7 @@
 <script lang="ts">
   import {ethers} from "ethers";
   import {wallet} from "$lib/wallet";
-  import {chainConfig} from "$lib/chains";
+  import {chainConfig, explorerChainId} from "$lib/chains";
   import {createPositionsVM, FULL_LOWER, FULL_UPPER} from "$lib/viewmodels/positions";
   import {v4QuoteEnabled} from "$lib/v4Quote";
   import ProposeAction from "$lib/components/ProposeAction.svelte";
@@ -68,6 +68,8 @@
   let v4PoolAdvOpen = false;
 
   $: cfg = $wallet.status === "connected" ? chainConfig($wallet.chainId) : undefined;
+  // Resolved chain for subgraph selection (31337 fork → mainnet=1, 8453 → Base).
+  $: subChain = cfg ? explorerChainId(cfg.chainId) : undefined;
 
   // Uniswap-style per-pool roll-up of every DAO position, hydrated with the live
   // pool state ($v3PoolStates / $v4PoolStates) the VM loads alongside the lists.
@@ -113,11 +115,11 @@
   let v3MintStats: UniswapPoolStats | null = null;
   let v3MintTicks: {tickIdx: number; liquidityNet: string}[] | null = null;
   let v3MintFetchedFor = "";
-  $: if (v3Quote?.poolAddress && uniswapStatsEnabled("v3") && v3MintFetchedFor !== v3Quote.poolAddress) {
+  $: if (v3Quote?.poolAddress && uniswapStatsEnabled("v3", subChain) && v3MintFetchedFor !== v3Quote.poolAddress) {
     v3MintFetchedFor = v3Quote.poolAddress;
-    fetchPriceHistory("v3", v3Quote.poolAddress).then((h) => (v3MintHistory = h));
-    fetchUniswapPoolStats("v3", v3Quote.poolAddress).then((s) => (v3MintStats = s));
-    fetchPoolTicks("v3", v3Quote.poolAddress, v3Quote.tick).then((t) => (v3MintTicks = t));
+    fetchPriceHistory("v3", v3Quote.poolAddress, subChain).then((h) => (v3MintHistory = h));
+    fetchUniswapPoolStats("v3", v3Quote.poolAddress, subChain).then((s) => (v3MintStats = s));
+    fetchPoolTicks("v3", v3Quote.poolAddress, v3Quote.tick, 10000, subChain).then((t) => (v3MintTicks = t));
   }
   $: v3MintInvert = v3Quote ? shouldInvertPrice(cfg, $mToken0, $mToken1, v3Quote.tick) : false;
   $: v3MintSeries = orientedSeries(v3MintHistory, v3MintInvert);
@@ -135,11 +137,11 @@
   let v4MintStats: UniswapPoolStats | null = null;
   let v4MintTicks: {tickIdx: number; liquidityNet: string}[] | null = null;
   let v4MintFetchedFor = "";
-  $: if (v4Quote?.poolId && uniswapStatsEnabled("v4") && v4MintFetchedFor !== v4Quote.poolId) {
+  $: if (v4Quote?.poolId && uniswapStatsEnabled("v4", subChain) && v4MintFetchedFor !== v4Quote.poolId) {
     v4MintFetchedFor = v4Quote.poolId;
-    fetchPriceHistory("v4", v4Quote.poolId).then((h) => (v4MintHistory = h));
-    fetchUniswapPoolStats("v4", v4Quote.poolId).then((s) => (v4MintStats = s));
-    fetchPoolTicks("v4", v4Quote.poolId, v4Quote.tick).then((t) => (v4MintTicks = t));
+    fetchPriceHistory("v4", v4Quote.poolId, subChain).then((h) => (v4MintHistory = h));
+    fetchUniswapPoolStats("v4", v4Quote.poolId, subChain).then((s) => (v4MintStats = s));
+    fetchPoolTicks("v4", v4Quote.poolId, v4Quote.tick, 10000, subChain).then((t) => (v4MintTicks = t));
   }
   // V4 pool tokens are sorted in the PoolKey; sort here too for correct orientation/decimals.
   $: v4Sorted =
@@ -160,13 +162,13 @@
   function hydrateUniStats(groups: typeof poolGroups): void {
     for (const g of groups) {
       if (uniRequested.has(g.key)) continue;
-      if (!uniswapStatsEnabled(g.version)) continue;
+      if (!uniswapStatsEnabled(g.version, subChain)) continue;
       const ref = g.version === "v3" ? g.poolAddress : g.poolId;
       if (!ref) continue; // pool state not hydrated yet — retry on next tick
       uniRequested.add(g.key);
       uniStats[g.key] = "loading";
       uniStats = uniStats;
-      fetchUniswapPoolStats(g.version, ref)
+      fetchUniswapPoolStats(g.version, ref, subChain)
         .then((s) => {
           uniStats[g.key] = s;
           uniStats = uniStats;
@@ -266,7 +268,7 @@
                 <span class="muted small-sub">{formatAmt(g.daoAmount0)} {t0.symbol} · {formatAmt(g.daoAmount1)} {t1.symbol}</span>
               </dd>
             </dl>
-            {#if uniswapStatsEnabled(g.version)}
+            {#if uniswapStatsEnabled(g.version, subChain)}
               {@const s = uniStats[g.key]}
               <div class="pc-market">
                 {#if s === "loading" || s === undefined}

@@ -19,14 +19,22 @@ import {env} from "$env/dynamic/public";
 export type UniswapVersion = "v3" | "v4";
 
 /** Gateway endpoint for a Uniswap subgraph version, or undefined when unset.
- *  Expected form: https://gateway.thegraph.com/api/<KEY>/subgraphs/id/<ID> */
-export function uniswapSubgraphUrl(version: UniswapVersion): string | undefined {
-  const raw = version === "v3" ? env.PUBLIC_UNISWAP_V3_SUBGRAPH_URL : env.PUBLIC_UNISWAP_V4_SUBGRAPH_URL;
+ *  Expected form: https://gateway.thegraph.com/api/<KEY>/subgraphs/id/<ID>
+ *
+ *  Per-chain override: a `PUBLIC_UNISWAP_<V>_SUBGRAPH_URL_<chainId>` var (e.g.
+ *  `..._URL_8453` for Base) takes precedence over the generic var (which is the
+ *  mainnet endpoint). `chainId` is the resolved chain (use explorerChainId so a
+ *  31337 fork maps to mainnet). Subgraphs are per-chain, so the same poolId on
+ *  a different chain would otherwise hit the wrong index. */
+export function uniswapSubgraphUrl(version: UniswapVersion, chainId?: number): string | undefined {
+  const base = version === "v3" ? "PUBLIC_UNISWAP_V3_SUBGRAPH_URL" : "PUBLIC_UNISWAP_V4_SUBGRAPH_URL";
+  const vars = env as Record<string, string | undefined>;
+  const raw = (chainId != null ? vars[`${base}_${chainId}`] : undefined) ?? vars[base];
   return raw && raw.trim().length > 0 ? raw.trim() : undefined;
 }
 
-export function uniswapStatsEnabled(version: UniswapVersion): boolean {
-  return uniswapSubgraphUrl(version) !== undefined;
+export function uniswapStatsEnabled(version: UniswapVersion, chainId?: number): boolean {
+  return uniswapSubgraphUrl(version, chainId) !== undefined;
 }
 
 export type PoolDayPoint = {
@@ -91,12 +99,13 @@ function num(s: string | number | undefined): number {
  */
 export async function fetchUniswapPoolStats(
   version: UniswapVersion,
-  poolRef: string
+  poolRef: string,
+  chainId?: number
 ): Promise<UniswapPoolStats | null> {
-  const url = uniswapSubgraphUrl(version);
+  const url = uniswapSubgraphUrl(version, chainId);
   if (!url) return null;
   const id = poolRef.toLowerCase();
-  const cacheKey = `${version}:${id}`;
+  const cacheKey = `${version}:${chainId}:${id}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey)!;
 
   let stats: UniswapPoolStats | null = null;
@@ -180,14 +189,15 @@ export async function fetchPoolTicks(
   version: UniswapVersion,
   poolRef: string,
   currentTick: number,
-  windowTicks = 10000
+  windowTicks = 10000,
+  chainId?: number
 ): Promise<{tickIdx: number; liquidityNet: string}[] | null> {
-  const url = uniswapSubgraphUrl(version);
+  const url = uniswapSubgraphUrl(version, chainId);
   if (!url) return null;
   const id = poolRef.toLowerCase();
   const lo = currentTick - windowTicks;
   const hi = currentTick + windowTicks;
-  const cacheKey = `${version}:${id}:${lo}:${hi}`;
+  const cacheKey = `${version}:${chainId}:${id}:${lo}:${hi}`;
   if (ticksCache.has(cacheKey)) return ticksCache.get(cacheKey)!;
 
   // V3 indexes a flat `poolAddress` on Tick; V4 nests it under `pool`.
@@ -280,12 +290,13 @@ const historyCache = new Map<string, PriceHistory | null>();
  *  chart's 1D/1W/1M/1Y/All timeframes. Returns null on miss/error. */
 export async function fetchPriceHistory(
   version: UniswapVersion,
-  poolRef: string
+  poolRef: string,
+  chainId?: number
 ): Promise<PriceHistory | null> {
-  const url = uniswapSubgraphUrl(version);
+  const url = uniswapSubgraphUrl(version, chainId);
   if (!url) return null;
   const id = poolRef.toLowerCase();
-  const cacheKey = `${version}:${id}`;
+  const cacheKey = `${version}:${chainId}:${id}`;
   if (historyCache.has(cacheKey)) return historyCache.get(cacheKey)!;
 
   let history: PriceHistory | null = null;

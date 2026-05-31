@@ -1,0 +1,7 @@
+{
+  "_comment": "Graph network name is arbitrum-one. startBlock = DAO install block. Addresses auto-merge from deployments/42161-*.json.",
+  "network": "arbitrum-one",
+  "chainId": 42161,
+  "startBlock": 297842872,
+  "plugins": {}
+}

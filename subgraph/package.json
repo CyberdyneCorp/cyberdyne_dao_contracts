@@ -6,6 +6,7 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "prepare:abis": "node scripts/copy-abis.js",
+    "prepare:manifest": "node scripts/prepare.js",
     "codegen": "graph codegen",
     "build": "npm run prepare:abis && npm run codegen && graph build",
     "deploy:goldsky": "goldsky subgraph deploy cyberdyne-dao/$npm_package_version build",

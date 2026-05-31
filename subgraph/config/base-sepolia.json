@@ -1,0 +1,7 @@
+{
+  "_comment": "startBlock = DAO install block. Addresses auto-merge from deployments/84532-*.json.",
+  "network": "base-sepolia",
+  "chainId": 84532,
+  "startBlock": 18000000,
+  "plugins": {}
+}
